@@ -6,15 +6,30 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const helmet_1 = __importDefault(require("helmet"));
+const service_binding_1 = require("./common/services/service.binding");
+const response_middleware_1 = require("./common/middleware/response.middleware");
+const error_middleware_1 = require("./common/middleware/error.middleware");
+const app_exception_1 = require("./common/exceptions/app.exception");
+const auth_routes_1 = __importDefault(require("./modules/auth/auth.routes"));
+const post_routes_1 = __importDefault(require("./modules/post/post.routes"));
 const app = (0, express_1.default)();
+// Register Services
+(0, service_binding_1.bindServices)();
+// Global Middlewares
 app.use((0, helmet_1.default)());
 app.use((0, cors_1.default)());
 app.use(express_1.default.json());
-app.use(express_1.default.urlencoded({ extended: true }));
-app.get("/", (_req, res) => {
-    res.status(200).json({
-        success: true,
-        message: "Social App API is running"
-    });
-});
+app.use("/posts", post_routes_1.default);
+// Routes
+//app.get("/", testController);
+app.use("/auth", auth_routes_1.default);
 exports.default = app;
+app.use(response_middleware_1.responseMiddleware);
+app.get("/success", (req, res) => {
+    res.success({ name: "Alaa" }, "User retrieved successfully");
+});
+app.get("/error", (req, res, next) => {
+    next(new app_exception_1.AppException("User not found", 404));
+});
+// Error middleware must be LAST
+app.use(error_middleware_1.errorMiddleware);

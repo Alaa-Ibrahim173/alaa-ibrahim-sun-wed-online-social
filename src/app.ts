@@ -8,6 +8,7 @@ import { responseMiddleware } from "./common/middleware/response.middleware";
 import { errorMiddleware } from "./common/middleware/error.middleware";
 import { AppException } from "./common/exceptions/app.exception";
 import authRoutes from "./modules/auth/auth.routes";
+import postRoutes from "./modules/post/post.routes";
 
 const app = express();
 
@@ -18,7 +19,7 @@ bindServices();
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
-
+app.use("/posts", postRoutes);
 // Routes
 //app.get("/", testController);
 app.use("/auth", authRoutes);
