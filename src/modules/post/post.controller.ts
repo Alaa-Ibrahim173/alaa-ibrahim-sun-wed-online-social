@@ -340,7 +340,7 @@ export const deleteCommentController = async (
       getParam(req.params.replyId ?? req.params.commentId),
       userId,
       getParam(req.params.id),
-      req.params.commentId ? getParam(req.params.commentId) : undefined
+      req.params.replyId ? getParam(req.params.commentId) : undefined
     );
 
     return res.status(200).json({
