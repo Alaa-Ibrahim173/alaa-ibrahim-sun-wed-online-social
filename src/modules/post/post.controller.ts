@@ -339,7 +339,8 @@ export const deleteCommentController = async (
     await deleteComment(
       getParam(req.params.replyId ?? req.params.commentId),
       userId,
-      getParam(req.params.id)
+      getParam(req.params.id),
+      req.params.replyId ? getParam(req.params.commentId) : undefined
     );
 
     return res.status(200).json({
@@ -393,7 +394,8 @@ export const updateCommentController = async (
       getParam(req.params.replyId ?? req.params.commentId),
       userId,
       req.body.content,
-      getParam(req.params.id)
+      getParam(req.params.id),
+      req.params.replyId ? getParam(req.params.commentId) : undefined
     );
 
     return res.status(200).json({

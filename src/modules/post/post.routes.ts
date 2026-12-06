@@ -79,7 +79,11 @@ router.post(
   "/:id/comments/:commentId/replies",
   authMiddleware,
   (req, res, next) => {
-    req.body.parentId = req.params.commentId;
+    const parentCommentId = Array.isArray(req.params.commentId)
+      ? req.params.commentId[0]
+      : req.params.commentId;
+    req.body = req.body ?? {};
+    req.body.parentId = parentCommentId;
     return addCommentController(req, res, next);
   }
 );
