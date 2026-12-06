@@ -57,29 +57,136 @@ export const createPost = async (
   }
 };
 
-// 2. Get All Posts
-export const getAllPosts = async () => {
-  const posts = await Post.find()
+// 2. Get All Posts - Current User Only
+export const getAllPosts = async (userId: string) => {
+  if (!Types.ObjectId.isValid(userId)) {
+    throw new Error("Invalid user ID");
+  }
+
+  const posts = await Post.find({
+    userId: new Types.ObjectId(userId),
+  })
     .sort({ createdAt: -1 })
     .lean();
 
-  const postsWithImages = await Promise.all(
-    posts.map(async (post) => {
-      const images = await Promise.all(
+  return Promise.all(
+    posts.map(async (post) => ({
+      ...post,
+      images: await Promise.all(
         post.images.map(async (image) => ({
           ...image,
           url: await getImageUrl(image.key),
         }))
-      );
-
-      return {
-        ...post,
-        images,
-      };
-    })
+      ),
+    }))
   );
+};
 
-  return postsWithImages;
+//  Get Single Post
+export const getPostById = async (postId: string) => {
+  if (!Types.ObjectId.isValid(postId)) {
+    throw new Error("Invalid post ID");
+  }
+
+  const post = await Post.findById(postId).lean();
+
+  if (!post) {
+    throw new Error("Post not found");
+  }
+
+  return {
+    ...post,
+    images: await Promise.all(
+      post.images.map(async (image) => ({
+        ...image,
+        url: await getImageUrl(image.key),
+      }))
+    ),
+  };
+};
+
+//  Update Post
+export const updatePost = async (
+  postId: string,
+  userId: string,
+  content?: string,
+  files: Express.Multer.File[] = []
+) => {
+  if (
+    !Types.ObjectId.isValid(postId) ||
+    !Types.ObjectId.isValid(userId)
+  ) {
+    throw new Error("Invalid ID");
+  }
+
+  const post = await Post.findOne({
+    _id: postId,
+    userId: new Types.ObjectId(userId),
+  });
+
+  if (!post) {
+    throw new Error("Post not found or unauthorized");
+  }
+
+  if (content === undefined && files.length === 0) {
+    throw new Error("No update data provided");
+  }
+
+  const newContent =
+    content !== undefined ? content.trim() : post.content;
+
+  const uploadedKeys: string[] = [];
+
+  try {
+    let newImages = post.images;
+
+    // Upload new images if provided
+    if (files.length > 0) {
+      newImages = [];
+
+      for (const file of files) {
+        const uploaded = await uploadToS3(file);
+
+        uploadedKeys.push(uploaded.key);
+
+        newImages.push({
+          key: uploaded.key,
+          mimeType: file.mimetype,
+          size: file.size,
+        });
+      }
+    }
+
+    if (!newContent && newImages.length === 0) {
+      throw new Error("Post cannot be empty");
+    }
+
+    const oldImageKeys =
+      files.length > 0
+        ? post.images.map((image) => image.key)
+        : [];
+
+    post.content = newContent;
+    post.images = newImages;
+
+    await post.save();
+
+    // Delete old images after successful database update
+    if (oldImageKeys.length > 0) {
+      await Promise.allSettled(
+        oldImageKeys.map((key) => deleteFromS3(key))
+      );
+    }
+
+    return post;
+  } catch (error) {
+    // Clean up newly uploaded images if update fails
+    await Promise.allSettled(
+      uploadedKeys.map((key) => deleteFromS3(key))
+    );
+
+    throw error;
+  }
 };
 
 // 3. Delete Post

@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 import { uploadImages } from "../../common/middleware/upload.middleware";
+import { authMiddleware } from "../../common/middleware/auth.middleware";
 
 import {
   createPostController,
@@ -13,28 +14,33 @@ import {
   deleteCommentController,
 } from "./post.controller";
 
-console.log({
-  createPostController,
-  getPostsController,
-  deletePostController,
-  likePostController,
-  unlikePostController,
-  addCommentController,
-  getCommentsController,
-  deleteCommentController,
-});
 const router = Router();
 
+// Post APIs
+router.post(
+  "/",
+  authMiddleware,
+  uploadImages.array("images", 5),
+  createPostController
+);
 
-router.get("/", getPostsController);
-router.post("/", uploadImages.array("images", 5), createPostController);
-router.delete("/:id", deletePostController);
+router.get("/", authMiddleware, getPostsController);
 
-router.post("/:id/like", likePostController);
-router.delete("/:id/like", unlikePostController);
+router.delete("/:id", authMiddleware, deletePostController);
 
-router.post("/:id/comments", addCommentController);
+// Like APIs
+router.post("/:id/like", authMiddleware, likePostController);
+router.delete("/:id/like", authMiddleware, unlikePostController);
+
+// Comment APIs
+router.post("/:id/comments", authMiddleware, addCommentController);
+
 router.get("/:id/comments", getCommentsController);
-router.delete("/:id/comments/:commentId", deleteCommentController);
+
+router.delete(
+  "/:id/comments/:commentId",
+  authMiddleware,
+  deleteCommentController
+);
 
 export default router;
