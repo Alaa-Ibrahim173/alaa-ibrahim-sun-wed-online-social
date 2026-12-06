@@ -37,7 +37,7 @@ export const loginController = async (req: Request, res: Response, next: NextFun
 
 export const refreshController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const data = await authService().refresh(req.body.refreshToken);
+    const data = await authService().refresh(req.body?.refreshToken);
     return res.status(200).json({ success: true, message: "Token refreshed", data });
   } catch (error) { next(error); }
 };
