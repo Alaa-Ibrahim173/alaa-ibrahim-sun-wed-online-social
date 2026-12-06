@@ -434,19 +434,25 @@ export const getPostComments = async (postId: string) => {
 export const deleteComment = async (
   commentId: string,
   userId: string,
-  postId?: string
+  postId?: string,
+  parentId?: string
 ) => {
   if (
     !Types.ObjectId.isValid(commentId) ||
     !Types.ObjectId.isValid(userId) ||
-    (postId !== undefined && !Types.ObjectId.isValid(postId))
+    (postId !== undefined && !Types.ObjectId.isValid(postId)) ||
+    (parentId !== undefined && !Types.ObjectId.isValid(parentId))
   ) {
     throw new Error("Invalid ID");
   }
 
   const comment = await Comment.findById(commentId);
 
-  if (!comment || (postId && comment.postId.toString() !== postId)) {
+  if (
+    !comment ||
+    (postId && comment.postId.toString() !== postId) ||
+    (parentId && comment.parentId?.toString() !== parentId)
+  ) {
     throw new Error("Comment not found");
   }
 
@@ -515,12 +521,14 @@ export const updateComment = async (
   commentId: string,
   userId: string,
   content: string,
-  postId?: string
+  postId?: string,
+  parentId?: string
 ) => {
   if (
     !Types.ObjectId.isValid(commentId) ||
     !Types.ObjectId.isValid(userId) ||
-    (postId !== undefined && !Types.ObjectId.isValid(postId))
+    (postId !== undefined && !Types.ObjectId.isValid(postId)) ||
+    (parentId !== undefined && !Types.ObjectId.isValid(parentId))
   ) {
     throw new Error("Invalid ID");
   }
@@ -533,6 +541,7 @@ export const updateComment = async (
     _id: commentId,
     userId: new Types.ObjectId(userId),
     ...(postId ? { postId: new Types.ObjectId(postId) } : {}),
+    ...(parentId ? { parentId: new Types.ObjectId(parentId) } : {}),
   });
 
   if (!comment) {
