@@ -87,3 +87,17 @@ export const removeAllNotifications = async (userId: string) => {
   return { deletedCount: result.deletedCount };
 };
 
+
+
+// Automatically remove notifications when their source comments are deleted.
+export const removeNotificationsByCommentIds = async (
+  commentIds: Types.ObjectId[]
+) => {
+  if (commentIds.length === 0) return { deletedCount: 0 };
+
+  const result = await Notification.deleteMany({
+    comment_id: { $in: commentIds },
+  });
+
+  return { deletedCount: result.deletedCount };
+};
