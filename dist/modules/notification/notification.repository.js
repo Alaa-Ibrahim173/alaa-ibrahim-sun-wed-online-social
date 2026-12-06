@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.removeAllNotifications = exports.removeNotification = exports.updateAllNotificationsAsSeen = exports.updateNotificationAsSeen = exports.countUnreadNotifications = exports.findUserNotifications = exports.createNotification = void 0;
+exports.removeNotificationsByCommentIds = exports.removeAllNotifications = exports.removeNotification = exports.updateAllNotificationsAsSeen = exports.updateNotificationAsSeen = exports.countUnreadNotifications = exports.findUserNotifications = exports.createNotification = void 0;
 const mongoose_1 = require("mongoose");
 const notification_model_1 = require("./notification.model");
 // 1. Create Notification
@@ -61,3 +61,13 @@ const removeAllNotifications = async (userId) => {
     return { deletedCount: result.deletedCount };
 };
 exports.removeAllNotifications = removeAllNotifications;
+// Automatically remove notifications when their source comments are deleted.
+const removeNotificationsByCommentIds = async (commentIds) => {
+    if (commentIds.length === 0)
+        return { deletedCount: 0 };
+    const result = await notification_model_1.Notification.deleteMany({
+        comment_id: { $in: commentIds },
+    });
+    return { deletedCount: result.deletedCount };
+};
+exports.removeNotificationsByCommentIds = removeNotificationsByCommentIds;

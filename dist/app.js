@@ -13,6 +13,7 @@ const app_exception_1 = require("./common/exceptions/app.exception");
 const auth_routes_1 = __importDefault(require("./modules/auth/auth.routes"));
 const post_routes_1 = __importDefault(require("./modules/post/post.routes"));
 const user_routes_1 = __importDefault(require("./modules/user/user.routes"));
+const notification_routes_1 = __importDefault(require("./modules/notification/notification.routes"));
 const app = (0, express_1.default)();
 // Register Services
 (0, service_binding_1.bindServices)();
@@ -26,6 +27,7 @@ app.use(response_middleware_1.responseMiddleware);
 app.use("/auth", auth_routes_1.default);
 app.use("/posts", post_routes_1.default);
 app.use("/users", user_routes_1.default);
+app.use("/notifications", notification_routes_1.default);
 // Test endpoints
 app.get("/success", (req, res) => {
     res.success({ name: "Alaa" }, "User retrieved successfully");

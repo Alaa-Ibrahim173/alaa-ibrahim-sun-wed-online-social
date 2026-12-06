@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteAllNotifications = exports.deleteNotification = exports.markAllNotificationsAsSeen = exports.markNotificationAsSeen = exports.getUnreadCount = exports.getUserNotifications = exports.createNotification = void 0;
+exports.deleteNotificationsByCommentIds = exports.deleteAllNotifications = exports.deleteNotification = exports.markAllNotificationsAsSeen = exports.markNotificationAsSeen = exports.getUnreadCount = exports.getUserNotifications = exports.createNotification = void 0;
 const mongoose_1 = require("mongoose");
 const notification_repository_1 = require("./notification.repository");
 // Validate MongoDB ID
@@ -77,3 +77,6 @@ const deleteAllNotifications = async (userId) => {
     return (0, notification_repository_1.removeAllNotifications)(userId);
 };
 exports.deleteAllNotifications = deleteAllNotifications;
+// Internal cleanup used by comment and post deletion.
+const deleteNotificationsByCommentIds = async (commentIds) => (0, notification_repository_1.removeNotificationsByCommentIds)(commentIds);
+exports.deleteNotificationsByCommentIds = deleteNotificationsByCommentIds;

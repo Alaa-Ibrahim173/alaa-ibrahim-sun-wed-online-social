@@ -4,6 +4,7 @@ exports.updateComment = exports.getCommentById = exports.deleteComment = exports
 const mongoose_1 = require("mongoose");
 const post_model_1 = require("./post.model");
 const comment_model_1 = require("./comment.model");
+const notification_service_1 = require("../notification/notification.service");
 const s3_service_1 = require("../../common/services/s3.service");
 // 1. Create Post
 const createPost = async (userId, content, files) => {
@@ -143,6 +144,9 @@ const deletePost = async (postId, userId) => {
     if (!post) {
         throw new Error("Post not found or unauthorized");
     }
+    // Remove notifications before deleting their source comments.
+    const postComments = await comment_model_1.Comment.find({ postId: post._id }).select("_id").lean();
+    await (0, notification_service_1.deleteNotificationsByCommentIds)(postComments.map((comment) => comment._id));
     // Delete all post comments and replies
     await comment_model_1.Comment.deleteMany({
         postId: post._id,
@@ -214,7 +218,11 @@ const addComment = async (postId, userId, content, parentId) => {
     if (!postExists) {
         throw new Error("Post not found");
     }
+    const post = await post_model_1.Post.findById(postId).select("userId");
+    if (!post)
+        throw new Error("Post not found");
     let parentObjectId = null;
+    let notificationRecipientId = post.userId.toString();
     if (parentId) {
         if (!mongoose_1.Types.ObjectId.isValid(parentId)) {
             throw new Error("Invalid parent comment ID");
@@ -231,13 +239,20 @@ const addComment = async (postId, userId, content, parentId) => {
             throw new Error("Cannot reply to another reply");
         }
         parentObjectId = parentComment._id;
+        // A reply notifies the author of the parent comment.
+        notificationRecipientId = parentComment.userId.toString();
     }
-    return comment_model_1.Comment.create({
+    const comment = await comment_model_1.Comment.create({
         postId: new mongoose_1.Types.ObjectId(postId),
         userId: new mongoose_1.Types.ObjectId(userId),
         parentId: parentObjectId,
         content: content.trim(),
     });
+    // Do not notify the user about their own comment/reply.
+    if (userId.toLowerCase() !== notificationRecipientId.toLowerCase()) {
+        await (0, notification_service_1.createNotification)(userId, notificationRecipientId, postId, comment._id.toString(), parentObjectId ? "reply" : "comment", parentObjectId ? "replied to your comment" : "commented on your post");
+    }
+    return comment;
 };
 exports.addComment = addComment;
 // 7. Get Post Comments
@@ -273,13 +288,14 @@ const getPostComments = async (postId) => {
 };
 exports.getPostComments = getPostComments;
 //  Delete Comment
-const deleteComment = async (commentId, userId) => {
+const deleteComment = async (commentId, userId, postId) => {
     if (!mongoose_1.Types.ObjectId.isValid(commentId) ||
-        !mongoose_1.Types.ObjectId.isValid(userId)) {
+        !mongoose_1.Types.ObjectId.isValid(userId) ||
+        (postId !== undefined && !mongoose_1.Types.ObjectId.isValid(postId))) {
         throw new Error("Invalid ID");
     }
     const comment = await comment_model_1.Comment.findById(commentId);
-    if (!comment) {
+    if (!comment || (postId && comment.postId.toString() !== postId)) {
         throw new Error("Comment not found");
     }
     const post = await post_model_1.Post.findById(comment.postId);
@@ -291,26 +307,37 @@ const deleteComment = async (commentId, userId) => {
     if (!isCommentOwner && !isPostOwner) {
         throw new Error("Unauthorized to delete this comment");
     }
-    // If main comment: delete all its replies
-    if (!comment.parentId) {
-        await comment_model_1.Comment.deleteMany({
+    // Collect the comment and its direct replies so their notifications
+    // are removed before the source documents disappear.
+    const replies = comment.parentId
+        ? []
+        : await comment_model_1.Comment.find({
             postId: comment.postId,
             parentId: comment._id,
+        }).select("_id").lean();
+    const deletedCommentIds = [
+        comment._id,
+        ...replies.map((reply) => reply._id),
+    ];
+    await (0, notification_service_1.deleteNotificationsByCommentIds)(deletedCommentIds);
+    if (replies.length > 0) {
+        await comment_model_1.Comment.deleteMany({
+            _id: { $in: replies.map((reply) => reply._id) },
         });
     }
-    // Delete the requested comment
-    await comment_model_1.Comment.deleteOne({
-        _id: comment._id,
-    });
+    await comment_model_1.Comment.deleteOne({ _id: comment._id });
     return true;
 };
 exports.deleteComment = deleteComment;
 // 9. Get Single Comment
-const getCommentById = async (commentId) => {
-    if (!mongoose_1.Types.ObjectId.isValid(commentId)) {
+const getCommentById = async (commentId, postId) => {
+    if (!mongoose_1.Types.ObjectId.isValid(commentId) || (postId !== undefined && !mongoose_1.Types.ObjectId.isValid(postId))) {
         throw new Error("Invalid comment ID");
     }
-    const comment = await comment_model_1.Comment.findById(commentId).lean();
+    const comment = await comment_model_1.Comment.findOne({
+        _id: commentId,
+        ...(postId ? { postId } : {}),
+    }).lean();
     if (!comment) {
         throw new Error("Comment not found");
     }
@@ -318,9 +345,10 @@ const getCommentById = async (commentId) => {
 };
 exports.getCommentById = getCommentById;
 // 10. Update Comment
-const updateComment = async (commentId, userId, content) => {
+const updateComment = async (commentId, userId, content, postId) => {
     if (!mongoose_1.Types.ObjectId.isValid(commentId) ||
-        !mongoose_1.Types.ObjectId.isValid(userId)) {
+        !mongoose_1.Types.ObjectId.isValid(userId) ||
+        (postId !== undefined && !mongoose_1.Types.ObjectId.isValid(postId))) {
         throw new Error("Invalid ID");
     }
     if (!content?.trim()) {
@@ -329,6 +357,7 @@ const updateComment = async (commentId, userId, content) => {
     const comment = await comment_model_1.Comment.findOne({
         _id: commentId,
         userId: new mongoose_1.Types.ObjectId(userId),
+        ...(postId ? { postId: new mongoose_1.Types.ObjectId(postId) } : {}),
     });
     if (!comment) {
         throw new Error("Comment not found or unauthorized");

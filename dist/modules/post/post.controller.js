@@ -223,7 +223,7 @@ const deleteCommentController = async (req, res, next) => {
                 message: "Unauthorized",
             });
         }
-        await (0, post_service_3.deleteComment)(getParam(req.params.replyId ?? req.params.commentId), userId);
+        await (0, post_service_3.deleteComment)(getParam(req.params.replyId ?? req.params.commentId), userId, getParam(req.params.id));
         return res.status(200).json({
             success: true,
             message: "Comment deleted successfully",
@@ -237,7 +237,7 @@ exports.deleteCommentController = deleteCommentController;
 // Get Single Comment
 const getSingleCommentController = async (req, res, next) => {
     try {
-        const comment = await (0, post_service_1.getCommentById)(getParam(req.params.commentId));
+        const comment = await (0, post_service_1.getCommentById)(getParam(req.params.commentId), getParam(req.params.id));
         return res.status(200).json({
             success: true,
             data: comment,
@@ -258,7 +258,7 @@ const updateCommentController = async (req, res, next) => {
                 message: "Unauthorized",
             });
         }
-        const comment = await (0, post_service_1.updateComment)(getParam(req.params.replyId ?? req.params.commentId), userId, req.body.content);
+        const comment = await (0, post_service_1.updateComment)(getParam(req.params.replyId ?? req.params.commentId), userId, req.body.content, getParam(req.params.id));
         return res.status(200).json({
             success: true,
             message: "Comment updated successfully",
