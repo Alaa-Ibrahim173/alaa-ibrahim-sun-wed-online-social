@@ -1,102 +1,40 @@
-
 import { Router } from "express";
 import { uploadImages } from "../../common/middleware/upload.middleware";
 import { authMiddleware } from "../../common/middleware/auth.middleware";
 
 import {
-  createPostController,
-  getPostsController,
-  getSinglePostController,
-  updatePostController,
-  deletePostController,
-  likePostController,
-  unlikePostController,
-  addCommentController,
-  getCommentsController,
-  getSingleCommentController,
-  updateCommentController,
-  deleteCommentController,
+  createPostController, getPostsController, getSinglePostController,
+  updatePostController, deletePostController, likePostController,
+  unlikePostController, addCommentController, getCommentsController,
+  getSingleCommentController, updateCommentController, deleteCommentController,
 } from "./post.controller";
 
 const router = Router();
 
-// Post APIs
+// All post and comment endpoints are available to authenticated users only.
+router.use(authMiddleware);
 
-router.post(
-  "/",
-  authMiddleware,
-  uploadImages.array("images", 5),
-  createPostController
-);
-
-router.get("/", authMiddleware, getPostsController);
-
+router.post("/", uploadImages.array("images", 5), createPostController);
+router.get("/", getPostsController);
 router.get("/:id", getSinglePostController);
+router.put("/:id", uploadImages.array("images", 5), updatePostController);
+router.delete("/:id", deletePostController);
 
-router.put(
-  "/:id",
-  authMiddleware,
-  uploadImages.array("images", 5),
-  updatePostController
-);
+router.post("/:id/like", likePostController);
+router.delete("/:id/like", unlikePostController);
 
-router.delete("/:id", authMiddleware, deletePostController);
-
-// Like APIs
-
-router.post("/:id/like", authMiddleware, likePostController);
-
-router.delete("/:id/like", authMiddleware, unlikePostController);
-
-// Comment APIs
-
-router.post(
-  "/:id/comments",
-  authMiddleware,
-  addCommentController
-);
-
+router.post("/:id/comments", addCommentController);
 router.get("/:id/comments", getCommentsController);
+router.get("/:id/comments/:commentId", getSingleCommentController);
+router.put("/:id/comments/:commentId", updateCommentController);
+router.delete("/:id/comments/:commentId", deleteCommentController);
 
-router.get(
-  "/:id/comments/:commentId",
-  getSingleCommentController
-);
+router.post("/:id/comments/:commentId/replies", (req, res, next) => {
+  req.body.parentId = req.params.commentId;
+  return addCommentController(req, res, next);
+});
 
-router.put(
-  "/:id/comments/:commentId",
-  authMiddleware,
-  updateCommentController
-);
-
-router.delete(
-  "/:id/comments/:commentId",
-  authMiddleware,
-  deleteCommentController
-);
-
-router.post(
-  "/:id/comments/:commentId/replies",
-  authMiddleware,
-  (req, res, next) => {
-    req.body.parentId = req.params.commentId;
-    return addCommentController(req, res, next);
-  }
-);
-
-
-// Update Reply
-router.put(
-  "/:id/comments/:commentId/replies/:replyId",
-  authMiddleware,
-  updateCommentController
-);
-
-// Delete Reply
-router.delete(
-  "/:id/comments/:commentId/replies/:replyId",
-  authMiddleware,
-  deleteCommentController
-);
+router.put("/:id/comments/:commentId/replies/:replyId", updateCommentController);
+router.delete("/:id/comments/:commentId/replies/:replyId", deleteCommentController);
 
 export default router;
