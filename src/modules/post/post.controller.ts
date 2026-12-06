@@ -338,7 +338,8 @@ export const deleteCommentController = async (
 
     await deleteComment(
       getParam(req.params.replyId ?? req.params.commentId),
-      userId
+      userId,
+      getParam(req.params.id)
     );
 
     return res.status(200).json({
@@ -359,7 +360,8 @@ export const getSingleCommentController = async (
 ) => {
   try {
     const comment = await getCommentById(
-      getParam(req.params.commentId)
+      getParam(req.params.commentId),
+      getParam(req.params.id)
     );
 
     return res.status(200).json({
@@ -388,9 +390,10 @@ export const updateCommentController = async (
     }
 
     const comment = await updateComment(
-     getParam(req.params.replyId ?? req.params.commentId),
+      getParam(req.params.replyId ?? req.params.commentId),
       userId,
-      req.body.content
+      req.body.content,
+      getParam(req.params.id)
     );
 
     return res.status(200).json({
