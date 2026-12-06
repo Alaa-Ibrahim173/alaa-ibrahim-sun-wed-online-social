@@ -9,6 +9,7 @@ import {
   updateAllNotificationsAsSeen,
   removeNotification,
   removeAllNotifications,
+  removeNotificationsByCommentIds,
 } from "./notification.repository";
 
 // Validate MongoDB ID
@@ -114,3 +115,9 @@ export const deleteAllNotifications = async (userId: string) => {
 
   return removeAllNotifications(userId);
 };
+
+
+// Internal cleanup used by comment and post deletion.
+export const deleteNotificationsByCommentIds = async (
+  commentIds: Types.ObjectId[]
+) => removeNotificationsByCommentIds(commentIds);
