@@ -4,6 +4,7 @@ import mongoose, { Schema, Document, Types } from "mongoose";
 export interface IComment extends Document {
   postId: Types.ObjectId;
   userId: Types.ObjectId;
+  parentId?: Types.ObjectId | null;
   content: string;
   createdAt: Date;
   updatedAt: Date;
@@ -11,6 +12,11 @@ export interface IComment extends Document {
 
 const commentSchema = new Schema<IComment>(
   {
+    parentId: {
+  type: Schema.Types.ObjectId,
+  ref: "Comment",
+  default: null,
+},
     postId: {
       type: Schema.Types.ObjectId,
       ref: "Post",

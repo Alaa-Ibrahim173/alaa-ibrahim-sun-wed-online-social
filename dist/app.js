@@ -12,6 +12,7 @@ const error_middleware_1 = require("./common/middleware/error.middleware");
 const app_exception_1 = require("./common/exceptions/app.exception");
 const auth_routes_1 = __importDefault(require("./modules/auth/auth.routes"));
 const post_routes_1 = __importDefault(require("./modules/post/post.routes"));
+const user_routes_1 = __importDefault(require("./modules/user/user.routes"));
 const app = (0, express_1.default)();
 // Register Services
 (0, service_binding_1.bindServices)();
@@ -19,12 +20,13 @@ const app = (0, express_1.default)();
 app.use((0, helmet_1.default)());
 app.use((0, cors_1.default)());
 app.use(express_1.default.json());
-app.use("/posts", post_routes_1.default);
-// Routes
-//app.get("/", testController);
-app.use("/auth", auth_routes_1.default);
-exports.default = app;
+// Response Middleware
 app.use(response_middleware_1.responseMiddleware);
+// Routes
+app.use("/auth", auth_routes_1.default);
+app.use("/posts", post_routes_1.default);
+app.use("/users", user_routes_1.default);
+// Test endpoints
 app.get("/success", (req, res) => {
     res.success({ name: "Alaa" }, "User retrieved successfully");
 });
@@ -33,3 +35,6 @@ app.get("/error", (req, res, next) => {
 });
 // Error middleware must be LAST
 app.use(error_middleware_1.errorMiddleware);
+exports.default = app;
+//record routes
+app.use("/users", user_routes_1.default);

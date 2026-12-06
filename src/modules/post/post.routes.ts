@@ -6,17 +6,22 @@ import { authMiddleware } from "../../common/middleware/auth.middleware";
 import {
   createPostController,
   getPostsController,
+  getSinglePostController,
+  updatePostController,
   deletePostController,
   likePostController,
   unlikePostController,
   addCommentController,
   getCommentsController,
+  getSingleCommentController,
+  updateCommentController,
   deleteCommentController,
 } from "./post.controller";
 
 const router = Router();
 
 // Post APIs
+
 router.post(
   "/",
   authMiddleware,
@@ -26,16 +31,43 @@ router.post(
 
 router.get("/", authMiddleware, getPostsController);
 
+router.get("/:id", getSinglePostController);
+
+router.put(
+  "/:id",
+  authMiddleware,
+  uploadImages.array("images", 5),
+  updatePostController
+);
+
 router.delete("/:id", authMiddleware, deletePostController);
 
 // Like APIs
+
 router.post("/:id/like", authMiddleware, likePostController);
+
 router.delete("/:id/like", authMiddleware, unlikePostController);
 
 // Comment APIs
-router.post("/:id/comments", authMiddleware, addCommentController);
+
+router.post(
+  "/:id/comments",
+  authMiddleware,
+  addCommentController
+);
 
 router.get("/:id/comments", getCommentsController);
+
+router.get(
+  "/:id/comments/:commentId",
+  getSingleCommentController
+);
+
+router.put(
+  "/:id/comments/:commentId",
+  authMiddleware,
+  updateCommentController
+);
 
 router.delete(
   "/:id/comments/:commentId",

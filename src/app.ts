@@ -3,13 +3,13 @@ import cors from "cors";
 import helmet from "helmet";
 
 import { bindServices } from "./common/services/service.binding";
-import { testController } from "./modules/user/user.controller";
 import { responseMiddleware } from "./common/middleware/response.middleware";
 import { errorMiddleware } from "./common/middleware/error.middleware";
 import { AppException } from "./common/exceptions/app.exception";
+
 import authRoutes from "./modules/auth/auth.routes";
 import postRoutes from "./modules/post/post.routes";
-
+import userRoutes from "./modules/user/user.routes";
 const app = express();
 
 // Register Services
@@ -19,14 +19,16 @@ bindServices();
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
-app.use("/posts", postRoutes);
-// Routes
-//app.get("/", testController);
-app.use("/auth", authRoutes);
 
-export default app;
+// Response Middleware
 app.use(responseMiddleware);
 
+// Routes
+app.use("/auth", authRoutes);
+app.use("/posts", postRoutes);
+app.use("/users", userRoutes);
+
+// Test endpoints
 app.get("/success", (req, res) => {
     res.success(
         { name: "Alaa" },
@@ -40,3 +42,8 @@ app.get("/error", (req, res, next) => {
 
 // Error middleware must be LAST
 app.use(errorMiddleware);
+
+export default app;
+
+//record routes
+app.use("/users", userRoutes);

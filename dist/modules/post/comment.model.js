@@ -36,6 +36,11 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Comment = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 const commentSchema = new mongoose_1.Schema({
+    parentId: {
+        type: mongoose_1.Schema.Types.ObjectId,
+        ref: "Comment",
+        default: null,
+    },
     postId: {
         type: mongoose_1.Schema.Types.ObjectId,
         ref: "Post",

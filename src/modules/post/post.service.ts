@@ -300,10 +300,12 @@ export const unlikePost = async (
 };
 
 // 6. Add Comment
+
 export const addComment = async (
   postId: string,
   userId: string,
-  content: string
+  content: string,
+  parentId?: string
 ) => {
   if (
     !Types.ObjectId.isValid(postId) ||
@@ -322,13 +324,36 @@ export const addComment = async (
     throw new Error("Post not found");
   }
 
-  const comment = await Comment.create({
+  let parentObjectId: Types.ObjectId | null = null;
+
+  if (parentId) {
+    if (!Types.ObjectId.isValid(parentId)) {
+      throw new Error("Invalid parent comment ID");
+    }
+
+    const parentComment = await Comment.findOne({
+      _id: parentId,
+      postId,
+    });
+
+    if (!parentComment) {
+      throw new Error("Parent comment not found");
+    }
+
+    // Prevent replies to replies (one-level nesting)
+    if (parentComment.parentId) {
+      throw new Error("Cannot reply to another reply");
+    }
+
+    parentObjectId = parentComment._id as Types.ObjectId;
+  }
+
+  return Comment.create({
     postId: new Types.ObjectId(postId),
     userId: new Types.ObjectId(userId),
+    parentId: parentObjectId,
     content: content.trim(),
   });
-
-  return comment;
 };
 
 // 7. Get Post Comments
@@ -348,7 +373,8 @@ export const getPostComments = async (postId: string) => {
     .lean();
 };
 
-// 8. Delete Comment
+
+ //  Delete Comment
 export const deleteComment = async (
   commentId: string,
   userId: string
@@ -360,7 +386,66 @@ export const deleteComment = async (
     throw new Error("Invalid ID");
   }
 
-  const comment = await Comment.findOneAndDelete({
+  const comment = await Comment.findById(commentId);
+
+  if (!comment) {
+    throw new Error("Comment not found");
+  }
+
+  const post = await Post.findById(comment.postId);
+
+  if (!post) {
+    throw new Error("Post not found");
+  }
+
+  const isCommentOwner =
+    comment.userId.toString() === userId;
+
+  const isPostOwner =
+    post.userId.toString() === userId;
+
+  if (!isCommentOwner && !isPostOwner) {
+    throw new Error("Unauthorized to delete this comment");
+  }
+
+  await Comment.deleteOne({ _id: commentId });
+
+  return true;
+};
+
+ // 9. Get Single Comment
+export const getCommentById = async (commentId: string) => {
+  if (!Types.ObjectId.isValid(commentId)) {
+    throw new Error("Invalid comment ID");
+  }
+
+  const comment = await Comment.findById(commentId).lean();
+
+  if (!comment) {
+    throw new Error("Comment not found");
+  }
+
+  return comment;
+};
+
+// 10. Update Comment
+export const updateComment = async (
+  commentId: string,
+  userId: string,
+  content: string
+) => {
+  if (
+    !Types.ObjectId.isValid(commentId) ||
+    !Types.ObjectId.isValid(userId)
+  ) {
+    throw new Error("Invalid ID");
+  }
+
+  if (!content?.trim()) {
+    throw new Error("Comment cannot be empty");
+  }
+
+  const comment = await Comment.findOne({
     _id: commentId,
     userId: new Types.ObjectId(userId),
   });
@@ -369,5 +454,10 @@ export const deleteComment = async (
     throw new Error("Comment not found or unauthorized");
   }
 
-  return true;
+  comment.content = content.trim();
+
+  await comment.save();
+
+  return comment;
 };
+
