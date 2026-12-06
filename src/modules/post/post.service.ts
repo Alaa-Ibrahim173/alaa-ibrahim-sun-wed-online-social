@@ -2,6 +2,7 @@
 import { Types } from "mongoose";
 import { Post } from "./post.model";
 import { Comment } from "./comment.model";
+import { createNotification, deleteNotificationsByCommentIds } from "../notification/notification.service";
 import {
   uploadToS3,
   getImageUrl,
@@ -211,6 +212,12 @@ export const deletePost = async (
     throw new Error("Post not found or unauthorized");
   }
 
+  // Remove notifications before deleting their source comments.
+  const postComments = await Comment.find({ postId: post._id }).select("_id").lean();
+  await deleteNotificationsByCommentIds(
+    postComments.map((comment) => comment._id as Types.ObjectId)
+  );
+
   // Delete all post comments and replies
   await Comment.deleteMany({
     postId: post._id,
@@ -329,7 +336,11 @@ export const addComment = async (
     throw new Error("Post not found");
   }
 
+  const post = await Post.findById(postId).select("userId");
+  if (!post) throw new Error("Post not found");
+
   let parentObjectId: Types.ObjectId | null = null;
+  let notificationRecipientId = post.userId.toString();
 
   if (parentId) {
     if (!Types.ObjectId.isValid(parentId)) {
@@ -351,14 +362,30 @@ export const addComment = async (
     }
 
     parentObjectId = parentComment._id as Types.ObjectId;
+    // A reply notifies the author of the parent comment.
+    notificationRecipientId = parentComment.userId.toString();
   }
 
-  return Comment.create({
+  const comment = await Comment.create({
     postId: new Types.ObjectId(postId),
     userId: new Types.ObjectId(userId),
     parentId: parentObjectId,
     content: content.trim(),
   });
+
+  // Do not notify the user about their own comment/reply.
+  if (userId.toLowerCase() !== notificationRecipientId.toLowerCase()) {
+    await createNotification(
+      userId,
+      notificationRecipientId,
+      postId,
+      comment._id.toString(),
+      parentObjectId ? "reply" : "comment",
+      parentObjectId ? "replied to your comment" : "commented on your post"
+    );
+  }
+
+  return comment;
 };
 
 // 7. Get Post Comments
@@ -437,18 +464,29 @@ export const deleteComment = async (
     throw new Error("Unauthorized to delete this comment");
   }
 
-  // If main comment: delete all its replies
-  if (!comment.parentId) {
+  // Collect the comment and its direct replies so their notifications
+  // are removed before the source documents disappear.
+  const replies = comment.parentId
+    ? []
+    : await Comment.find({
+        postId: comment.postId,
+        parentId: comment._id,
+      }).select("_id").lean();
+
+  const deletedCommentIds = [
+    comment._id as Types.ObjectId,
+    ...replies.map((reply) => reply._id as Types.ObjectId),
+  ];
+
+  await deleteNotificationsByCommentIds(deletedCommentIds);
+
+  if (replies.length > 0) {
     await Comment.deleteMany({
-      postId: comment.postId,
-      parentId: comment._id,
+      _id: { $in: replies.map((reply) => reply._id) },
     });
   }
 
-  // Delete the requested comment
-  await Comment.deleteOne({
-    _id: comment._id,
-  });
+  await Comment.deleteOne({ _id: comment._id });
 
   return true;
 };
