@@ -30,6 +30,7 @@ router.put("/:id/comments/:commentId", updateCommentController);
 router.delete("/:id/comments/:commentId", deleteCommentController);
 
 router.post("/:id/comments/:commentId/replies", (req, res, next) => {
+  req.body = req.body ?? {};
   req.body.parentId = req.params.commentId;
   return addCommentController(req, res, next);
 });
