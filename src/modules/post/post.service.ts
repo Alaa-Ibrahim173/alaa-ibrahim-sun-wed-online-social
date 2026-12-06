@@ -433,18 +433,20 @@ export const getPostComments = async (postId: string) => {
 
 export const deleteComment = async (
   commentId: string,
-  userId: string
+  userId: string,
+  postId?: string
 ) => {
   if (
     !Types.ObjectId.isValid(commentId) ||
-    !Types.ObjectId.isValid(userId)
+    !Types.ObjectId.isValid(userId) ||
+    (postId !== undefined && !Types.ObjectId.isValid(postId))
   ) {
     throw new Error("Invalid ID");
   }
 
   const comment = await Comment.findById(commentId);
 
-  if (!comment) {
+  if (!comment || (postId && comment.postId.toString() !== postId)) {
     throw new Error("Comment not found");
   }
 
@@ -491,12 +493,15 @@ export const deleteComment = async (
   return true;
 };
  // 9. Get Single Comment
-export const getCommentById = async (commentId: string) => {
-  if (!Types.ObjectId.isValid(commentId)) {
+export const getCommentById = async (commentId: string, postId?: string) => {
+  if (!Types.ObjectId.isValid(commentId) || (postId !== undefined && !Types.ObjectId.isValid(postId))) {
     throw new Error("Invalid comment ID");
   }
 
-  const comment = await Comment.findById(commentId).lean();
+  const comment = await Comment.findOne({
+    _id: commentId,
+    ...(postId ? { postId } : {}),
+  }).lean();
 
   if (!comment) {
     throw new Error("Comment not found");
@@ -509,11 +514,13 @@ export const getCommentById = async (commentId: string) => {
 export const updateComment = async (
   commentId: string,
   userId: string,
-  content: string
+  content: string,
+  postId?: string
 ) => {
   if (
     !Types.ObjectId.isValid(commentId) ||
-    !Types.ObjectId.isValid(userId)
+    !Types.ObjectId.isValid(userId) ||
+    (postId !== undefined && !Types.ObjectId.isValid(postId))
   ) {
     throw new Error("Invalid ID");
   }
@@ -525,6 +532,7 @@ export const updateComment = async (
   const comment = await Comment.findOne({
     _id: commentId,
     userId: new Types.ObjectId(userId),
+    ...(postId ? { postId: new Types.ObjectId(postId) } : {}),
   });
 
   if (!comment) {
