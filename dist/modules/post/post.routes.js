@@ -20,4 +20,12 @@ router.get("/:id/comments", post_controller_1.getCommentsController);
 router.get("/:id/comments/:commentId", post_controller_1.getSingleCommentController);
 router.put("/:id/comments/:commentId", auth_middleware_1.authMiddleware, post_controller_1.updateCommentController);
 router.delete("/:id/comments/:commentId", auth_middleware_1.authMiddleware, post_controller_1.deleteCommentController);
+router.post("/:id/comments/:commentId/replies", auth_middleware_1.authMiddleware, (req, res, next) => {
+    req.body.parentId = req.params.commentId;
+    return (0, post_controller_1.addCommentController)(req, res, next);
+});
+// Update Reply
+router.put("/:id/comments/:commentId/replies/:replyId", auth_middleware_1.authMiddleware, post_controller_1.updateCommentController);
+// Delete Reply
+router.delete("/:id/comments/:commentId/replies/:replyId", auth_middleware_1.authMiddleware, post_controller_1.deleteCommentController);
 exports.default = router;

@@ -132,11 +132,9 @@ const updatePost = async (postId, userId, content, files = []) => {
 exports.updatePost = updatePost;
 // 3. Delete Post
 const deletePost = async (postId, userId) => {
-    if (!mongoose_1.Types.ObjectId.isValid(postId)) {
-        throw new Error("Invalid post ID");
-    }
-    if (!mongoose_1.Types.ObjectId.isValid(userId)) {
-        throw new Error("Invalid user ID");
+    if (!mongoose_1.Types.ObjectId.isValid(postId) ||
+        !mongoose_1.Types.ObjectId.isValid(userId)) {
+        throw new Error("Invalid ID");
     }
     const post = await post_model_1.Post.findOne({
         _id: postId,
@@ -145,13 +143,19 @@ const deletePost = async (postId, userId) => {
     if (!post) {
         throw new Error("Post not found or unauthorized");
     }
+    // Delete all post comments and replies
+    await comment_model_1.Comment.deleteMany({
+        postId: post._id,
+    });
+    // Delete images from S3
     const deleteResults = await Promise.allSettled(post.images.map((image) => (0, s3_service_1.deleteFromS3)(image.key)));
     const failedDeletes = deleteResults.filter((result) => result.status === "rejected");
     if (failedDeletes.length > 0) {
         throw new Error("Some images could not be deleted from S3");
     }
+    // Delete post
     await post_model_1.Post.deleteOne({
-        _id: postId,
+        _id: post._id,
         userId: new mongoose_1.Types.ObjectId(userId),
     });
     return true;
@@ -245,9 +249,27 @@ const getPostComments = async (postId) => {
     if (!postExists) {
         throw new Error("Post not found");
     }
-    return comment_model_1.Comment.find({ postId })
+    // Get main comments only
+    const mainComments = await comment_model_1.Comment.find({
+        postId: new mongoose_1.Types.ObjectId(postId),
+        parentId: null,
+    })
         .sort({ createdAt: -1 })
         .lean();
+    // Get replies for each main comment
+    const commentsWithReplies = await Promise.all(mainComments.map(async (comment) => {
+        const replies = await comment_model_1.Comment.find({
+            postId: new mongoose_1.Types.ObjectId(postId),
+            parentId: comment._id,
+        })
+            .sort({ createdAt: 1 })
+            .lean();
+        return {
+            ...comment,
+            replies,
+        };
+    }));
+    return commentsWithReplies;
 };
 exports.getPostComments = getPostComments;
 //  Delete Comment
@@ -269,7 +291,17 @@ const deleteComment = async (commentId, userId) => {
     if (!isCommentOwner && !isPostOwner) {
         throw new Error("Unauthorized to delete this comment");
     }
-    await comment_model_1.Comment.deleteOne({ _id: commentId });
+    // If main comment: delete all its replies
+    if (!comment.parentId) {
+        await comment_model_1.Comment.deleteMany({
+            postId: comment.postId,
+            parentId: comment._id,
+        });
+    }
+    // Delete the requested comment
+    await comment_model_1.Comment.deleteOne({
+        _id: comment._id,
+    });
     return true;
 };
 exports.deleteComment = deleteComment;

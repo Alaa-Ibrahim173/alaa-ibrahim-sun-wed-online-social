@@ -75,4 +75,28 @@ router.delete(
   deleteCommentController
 );
 
+router.post(
+  "/:id/comments/:commentId/replies",
+  authMiddleware,
+  (req, res, next) => {
+    req.body.parentId = req.params.commentId;
+    return addCommentController(req, res, next);
+  }
+);
+
+
+// Update Reply
+router.put(
+  "/:id/comments/:commentId/replies/:replyId",
+  authMiddleware,
+  updateCommentController
+);
+
+// Delete Reply
+router.delete(
+  "/:id/comments/:commentId/replies/:replyId",
+  authMiddleware,
+  deleteCommentController
+);
+
 export default router;

@@ -10,7 +10,10 @@ import { AppException } from "./common/exceptions/app.exception";
 import authRoutes from "./modules/auth/auth.routes";
 import postRoutes from "./modules/post/post.routes";
 import userRoutes from "./modules/user/user.routes";
+import appRoutes from "./app.routes";
+import notificationRoutes from "./modules/notification/notification.routes";
 const app = express();
+
 
 // Register Services
 bindServices();
@@ -27,7 +30,8 @@ app.use(responseMiddleware);
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/users", userRoutes);
-
+app.use("/notifications", notificationRoutes);
+app.use("/", appRoutes);
 // Test endpoints
 app.get("/success", (req, res) => {
     res.success(

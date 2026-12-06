@@ -265,6 +265,7 @@ export const unlikePostController = async (
 };
 
 // 3. Add Comment
+
 export const addCommentController = async (
   req: AuthRequest,
   res: Response,
@@ -283,19 +284,21 @@ export const addCommentController = async (
     const comment = await addComment(
       getParam(req.params.id),
       userId,
-      req.body.content
+      req.body.content,
+      req.body.parentId
     );
 
     return res.status(201).json({
       success: true,
-      message: "Comment added successfully",
+      message: req.body.parentId
+        ? "Reply added successfully"
+        : "Comment added successfully",
       data: comment,
     });
   } catch (error) {
     next(error);
   }
 };
-
 // 4. Get Comments
 export const getCommentsController = async (
   req: Request,
@@ -334,7 +337,7 @@ export const deleteCommentController = async (
     }
 
     await deleteComment(
-      getParam(req.params.commentId),
+      getParam(req.params.replyId ?? req.params.commentId),
       userId
     );
 
@@ -385,7 +388,7 @@ export const updateCommentController = async (
     }
 
     const comment = await updateComment(
-      getParam(req.params.commentId),
+     getParam(req.params.replyId ?? req.params.commentId),
       userId,
       req.body.content
     );

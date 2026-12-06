@@ -190,16 +190,16 @@ export const updatePost = async (
 };
 
 // 3. Delete Post
+
 export const deletePost = async (
   postId: string,
   userId: string
 ) => {
-  if (!Types.ObjectId.isValid(postId)) {
-    throw new Error("Invalid post ID");
-  }
-
-  if (!Types.ObjectId.isValid(userId)) {
-    throw new Error("Invalid user ID");
+  if (
+    !Types.ObjectId.isValid(postId) ||
+    !Types.ObjectId.isValid(userId)
+  ) {
+    throw new Error("Invalid ID");
   }
 
   const post = await Post.findOne({
@@ -211,6 +211,12 @@ export const deletePost = async (
     throw new Error("Post not found or unauthorized");
   }
 
+  // Delete all post comments and replies
+  await Comment.deleteMany({
+    postId: post._id,
+  });
+
+  // Delete images from S3
   const deleteResults = await Promise.allSettled(
     post.images.map((image) => deleteFromS3(image.key))
   );
@@ -225,15 +231,14 @@ export const deletePost = async (
     );
   }
 
+  // Delete post
   await Post.deleteOne({
-    _id: postId,
+    _id: post._id,
     userId: new Types.ObjectId(userId),
   });
 
   return true;
 };
-
-
 
 // 4. Like Post
 export const likePost = async (
@@ -357,6 +362,7 @@ export const addComment = async (
 };
 
 // 7. Get Post Comments
+
 export const getPostComments = async (postId: string) => {
   if (!Types.ObjectId.isValid(postId)) {
     throw new Error("Invalid post ID");
@@ -368,13 +374,36 @@ export const getPostComments = async (postId: string) => {
     throw new Error("Post not found");
   }
 
-  return Comment.find({ postId })
+  // Get main comments only
+  const mainComments = await Comment.find({
+    postId: new Types.ObjectId(postId),
+    parentId: null,
+  })
     .sort({ createdAt: -1 })
     .lean();
+
+  // Get replies for each main comment
+  const commentsWithReplies = await Promise.all(
+    mainComments.map(async (comment) => {
+      const replies = await Comment.find({
+        postId: new Types.ObjectId(postId),
+        parentId: comment._id,
+      })
+        .sort({ createdAt: 1 })
+        .lean();
+
+      return {
+        ...comment,
+        replies,
+      };
+    })
+  );
+
+  return commentsWithReplies;
 };
 
-
  //  Delete Comment
+
 export const deleteComment = async (
   commentId: string,
   userId: string
@@ -408,11 +437,21 @@ export const deleteComment = async (
     throw new Error("Unauthorized to delete this comment");
   }
 
-  await Comment.deleteOne({ _id: commentId });
+  // If main comment: delete all its replies
+  if (!comment.parentId) {
+    await Comment.deleteMany({
+      postId: comment.postId,
+      parentId: comment._id,
+    });
+  }
+
+  // Delete the requested comment
+  await Comment.deleteOne({
+    _id: comment._id,
+  });
 
   return true;
 };
-
  // 9. Get Single Comment
 export const getCommentById = async (commentId: string) => {
   if (!Types.ObjectId.isValid(commentId)) {
