@@ -1,6 +1,27 @@
-
 import { Request, Response, NextFunction } from "express";
 import { AppException } from "../exceptions/app.exception";
+
+const getStatusCode = (error: Error): number => {
+    if (error instanceof AppException) {
+        return error.statusCode;
+    }
+
+    const message = error.message.toLowerCase();
+
+    if (message.includes("unauthorized")) return 403;
+    if (message.includes("not found")) return 404;
+    if (
+        message.includes("invalid") ||
+        message.includes("cannot be empty") ||
+        message.includes("must contain") ||
+        message.includes("no update data") ||
+        message.includes("cannot be empty")
+    ) {
+        return 400;
+    }
+
+    return 500;
+};
 
 export const errorMiddleware = (
     error: Error,
@@ -8,26 +29,20 @@ export const errorMiddleware = (
     res: Response,
     next: NextFunction
 ): void => {
-
     if (res.headersSent) {
         next(error);
         return;
     }
 
-    if (error instanceof AppException) {
-        res.status(error.statusCode).json({
-            success: false,
-            message: error.message,
-            details: error.details
-        });
+    const statusCode = getStatusCode(error);
 
-        return;
+    if (statusCode === 500) {
+        console.error(error);
     }
 
-    console.error(error);
-
-    res.status(500).json({
+    res.status(statusCode).json({
         success: false,
-        message: "Internal Server Error"
+        message: statusCode === 500 ? "Internal Server Error" : error.message,
+        ...(error instanceof AppException ? { details: error.details } : {}),
     });
 };
