@@ -11,41 +11,31 @@ import authRoutes from "./modules/auth/auth.routes";
 import postRoutes from "./modules/post/post.routes";
 import userRoutes from "./modules/user/user.routes";
 import notificationRoutes from "./modules/notification/notification.routes";
+import followRoutes from "./modules/follow/follow.routes";
+
 const app = express();
 
-
-// Register Services
 bindServices();
 
-// Global Middlewares
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
-
-// Response Middleware
 app.use(responseMiddleware);
 
-// Routes
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/users", userRoutes);
 app.use("/notifications", notificationRoutes);
-// Test endpoints
+app.use("/follow-requests", followRoutes);
+
 app.get("/success", (req, res) => {
-    res.success(
-        { name: "Alaa" },
-        "User retrieved successfully"
-    );
+  res.success({ name: "Alaa" }, "User retrieved successfully");
 });
 
 app.get("/error", (req, res, next) => {
-    next(new AppException("User not found", 404));
+  next(new AppException("User not found", 404));
 });
 
-// Error middleware must be LAST
 app.use(errorMiddleware);
 
 export default app;
-
-//record routes
-app.use("/users", userRoutes);
