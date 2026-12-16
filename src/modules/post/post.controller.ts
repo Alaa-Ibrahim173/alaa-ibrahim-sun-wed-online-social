@@ -310,9 +310,11 @@ export const getCommentsController = async (
   next: NextFunction
 ) => {
   try {
-    const comments = await getPostComments(
-      getParam(req.params.id)
-    );
+    const viewerId = req.user?.id ?? req.user?._id;
+    if (!viewerId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+    const comments = await getPostComments(getParam(req.params.id), viewerId);
 
     return res.status(200).json({
       success: true,
@@ -359,14 +361,19 @@ export const deleteCommentController = async (
 
  // Get Single Comment
 export const getSingleCommentController = async (
-  req: Request,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
   try {
+    const viewerId = req.user?.id ?? req.user?._id;
+    if (!viewerId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
     const comment = await getCommentById(
       getParam(req.params.commentId),
-      getParam(req.params.id)
+      getParam(req.params.id),
+      viewerId
     );
 
     return res.status(200).json({
