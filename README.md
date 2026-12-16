@@ -17,6 +17,25 @@
 - `npm run build` – compile TypeScript
 - `npm start` – run compiled server
 
+## AWS S3 image storage
+
+Post images are uploaded to the configured S3 bucket using the AWS SDK. The API stores each object's S3 key in MongoDB, returns a presigned GET URL when reading posts, and deletes the S3 objects when images/posts are removed.
+
+Add these variables to your local `.env` file:
+
+```env
+AWS_REGION=your-aws-region
+AWS_BUCKET_NAME=your-s3-bucket-name
+AWS_ACCESS_KEY_ID=your-iam-access-key-id
+AWS_SECRET_ACCESS_KEY=your-iam-secret-access-key
+```
+
+Create an S3 bucket in the same region configured above. Configure an IAM identity for the application with only the S3 permissions it needs on that bucket (object upload, download, and deletion; for example, `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` on the `posts/*` object prefix). The bucket does not need public-read access: the application generates time-limited presigned URLs for image viewing.
+
+Keep the real `.env` file and AWS credentials private. Never commit access keys, secret keys, or other credentials to GitHub. The repository's `.gitignore` excludes `.env`.
+
+The upload endpoint accepts up to 5 images per post, limited to 5 MB each, in JPG, PNG, or WEBP format. Send them as multipart form-data using the field name `images`.
+
 ## GraphQL and Socket.IO
 GraphQL endpoint: `http://localhost:3000/graphql`. GraphQL and Socket.IO use `JWT_ACCESS_SECRET` and require a valid access token.
 
