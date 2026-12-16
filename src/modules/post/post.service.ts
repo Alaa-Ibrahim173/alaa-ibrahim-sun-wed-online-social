@@ -525,7 +525,7 @@ export const deleteComment = async (
   return true;
 };
  // 9. Get Single Comment
-export const getCommentById = async (commentId: string, postId?: string) => {
+export const getCommentById = async (commentId: string, postId: string | undefined, viewerId: string) => {
   if (!Types.ObjectId.isValid(commentId) || (postId !== undefined && !Types.ObjectId.isValid(postId))) {
     throw new Error("Invalid comment ID");
   }
@@ -538,6 +538,9 @@ export const getCommentById = async (commentId: string, postId?: string) => {
   if (!comment) {
     throw new Error("Comment not found");
   }
+  const post = await Post.findById(comment.postId).select("userId");
+  if (!post) throw new Error("Post not found");
+  await assertCanViewUserPosts(viewerId, post.userId);
 
   return comment;
 };
