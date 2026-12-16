@@ -46,6 +46,7 @@ Base URL: `/follow-requests`
 - Change privacy through `PATCH /users/profile` with `{ "isPrivate": true }` or `{ "isPrivate": false }`.
 - Public accounts are followed immediately and create a `new_follower` notification.
 - Private accounts create a pending FollowRequest and a `follow_request` notification. No Follow relationship exists until the recipient accepts.
+- Only the account owner and accepted followers can read a private account's posts and comments, or like/comment on those posts. The post and comment read routes require authentication.
 - Accepting/rejecting a request notifies the sender with `follow_accepted` or `follow_rejected`.
 - Cancelling a pending request removes its pending-request notification.
 - Only the recipient can accept/reject; only the sender can cancel. A unique index prevents duplicate follower relationships.
