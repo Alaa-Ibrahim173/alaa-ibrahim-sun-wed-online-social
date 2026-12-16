@@ -90,7 +90,7 @@ export const getPostsController = async (
 };
 
 export const getSinglePostController = async (
-  req: Request,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
@@ -104,7 +104,11 @@ export const getSinglePostController = async (
       });
     }
 
-    const viewerId = req.user?.id ?? req.user?._id;\n    if (!viewerId) return res.status(401).json({ success: false, message: "Unauthorized" });\n    const post = await getPostById(postId, viewerId);
+    const viewerId = req.user?.id ?? req.user?._id;
+    if (!viewerId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+    const post = await getPostById(postId, viewerId);
 
     return res.status(200).json({
       success: true,
@@ -301,7 +305,7 @@ export const addCommentController = async (
 };
 // 4. Get Comments
 export const getCommentsController = async (
-  req: Request,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
