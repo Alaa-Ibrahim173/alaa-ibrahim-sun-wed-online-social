@@ -31,7 +31,7 @@ router.post(
 
 router.get("/", authMiddleware, getPostsController);
 
-router.get("/:id", getSinglePostController);
+router.get("/:id", authMiddleware, getSinglePostController);
 
 router.put(
   "/:id",
@@ -56,7 +56,7 @@ router.post(
   addCommentController
 );
 
-router.get("/:id/comments", getCommentsController);
+router.get("/:id/comments", authMiddleware, getCommentsController);
 
 router.get(
   "/:id/comments/:commentId",
