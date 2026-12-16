@@ -107,6 +107,7 @@ export const getPostById = async (postId: string, viewerId: string) => {
   if (!post) {
     throw new Error("Post not found");
   }
+  await assertCanViewUserPosts(viewerId, post.userId);
 
   return {
     ...post,
@@ -272,6 +273,10 @@ export const likePost = async (
     throw new Error("Invalid ID");
   }
 
+  const existingPost = await Post.findById(postId).select("userId");
+  if (!existingPost) throw new Error("Post not found");
+  await assertCanViewUserPosts(userId, existingPost.userId);
+
   const post = await Post.findByIdAndUpdate(
     postId,
     {
@@ -303,6 +308,10 @@ export const unlikePost = async (
   ) {
     throw new Error("Invalid ID");
   }
+
+  const existingPost = await Post.findById(postId).select("userId");
+  if (!existingPost) throw new Error("Post not found");
+  await assertCanViewUserPosts(userId, existingPost.userId);
 
   const post = await Post.findByIdAndUpdate(
     postId,
@@ -351,6 +360,7 @@ export const addComment = async (
 
   const post = await Post.findById(postId).select("userId");
   if (!post) throw new Error("Post not found");
+  await assertCanViewUserPosts(userId, post.userId);
 
   let parentObjectId: Types.ObjectId | null = null;
   let notificationRecipientId = post.userId.toString();
@@ -413,6 +423,9 @@ export const getPostComments = async (postId: string, viewerId: string) => {
   if (!postExists) {
     throw new Error("Post not found");
   }
+  const post = await Post.findById(postId).select("userId");
+  if (!post) throw new Error("Post not found");
+  await assertCanViewUserPosts(viewerId, post.userId);
 
   // Get main comments only
   const mainComments = await Comment.find({
