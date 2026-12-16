@@ -1,6 +1,4 @@
-
 import { Types } from "mongoose";
-
 import {
   createNotification as createNotificationRepo,
   findUserNotifications,
@@ -10,16 +8,13 @@ import {
   removeNotification,
   removeAllNotifications,
   removeNotificationsByCommentIds,
+  removeFollowRequestNotification,
 } from "./notification.repository";
 
-// Validate MongoDB ID
 const validateId = (id: string, field: string) => {
-  if (!Types.ObjectId.isValid(id)) {
-    throw new Error(`Invalid ${field}`);
-  }
+  if (!Types.ObjectId.isValid(id)) throw new Error(`Invalid ${field}`);
 };
 
-// 1. Create Notification
 export const createNotification = async (
   senderId: string,
   recipientId: string,
@@ -32,14 +27,8 @@ export const createNotification = async (
   validateId(recipientId, "recipient ID");
   validateId(postId, "post ID");
   validateId(commentId, "comment ID");
-
-  if (!content?.trim()) {
-    throw new Error("Notification content cannot be empty");
-  }
-
-  if (senderId.toLowerCase() === recipientId.toLowerCase()) {
-    return null;
-  }
+  if (!content?.trim()) throw new Error("Notification content cannot be empty");
+  if (senderId.toLowerCase() === recipientId.toLowerCase()) return null;
 
   return createNotificationRepo({
     sender_id: new Types.ObjectId(senderId),
@@ -51,73 +40,65 @@ export const createNotification = async (
   });
 };
 
-// 2. Get User Notifications
+export const createFollowNotification = async (
+  senderId: string,
+  recipientId: string,
+  requestId: string,
+  type: "follow_request" | "follow_accepted" | "follow_rejected" | "new_follower",
+  content: string
+) => {
+  [senderId, recipientId, requestId].forEach((id) => validateId(id, "follow notification ID"));
+  if (senderId === recipientId) return null;
+
+  return createNotificationRepo({
+    sender_id: new Types.ObjectId(senderId),
+    recipient_id: new Types.ObjectId(recipientId),
+    follow_request_id: new Types.ObjectId(requestId),
+    type,
+    content: content.trim(),
+  });
+};
+
+export const deleteFollowRequestNotification = async (requestId: string) => {
+  validateId(requestId, "follow request ID");
+  return removeFollowRequestNotification(requestId);
+};
+
 export const getUserNotifications = async (userId: string) => {
   validateId(userId, "user ID");
-
   return findUserNotifications(userId);
 };
 
-// 3. Get Unread Count
 export const getUnreadCount = async (userId: string) => {
   validateId(userId, "user ID");
-
   return countUnreadNotifications(userId);
 };
 
-// 4. Mark One As Seen
-export const markNotificationAsSeen = async (
-  notificationId: string,
-  userId: string
-) => {
+export const markNotificationAsSeen = async (notificationId: string, userId: string) => {
   validateId(notificationId, "notification ID");
   validateId(userId, "user ID");
-
-  const notification = await updateNotificationAsSeen(
-    notificationId,
-    userId
-  );
-
-  if (!notification) {
-    throw new Error("Notification not found or unauthorized");
-  }
-
+  const notification = await updateNotificationAsSeen(notificationId, userId);
+  if (!notification) throw new Error("Notification not found or unauthorized");
   return notification;
 };
 
-// 5. Mark All As Seen
 export const markAllNotificationsAsSeen = async (userId: string) => {
   validateId(userId, "user ID");
-
   return updateAllNotificationsAsSeen(userId);
 };
 
-// 6. Delete One Notification
-export const deleteNotification = async (
-  notificationId: string,
-  userId: string
-) => {
+export const deleteNotification = async (notificationId: string, userId: string) => {
   validateId(notificationId, "notification ID");
   validateId(userId, "user ID");
-
   const deletedCount = await removeNotification(notificationId, userId);
-
-  if (!deletedCount) {
-    throw new Error("Notification not found or unauthorized");
-  }
-
+  if (!deletedCount) throw new Error("Notification not found or unauthorized");
   return true;
 };
 
-// 7. Delete All Notifications
 export const deleteAllNotifications = async (userId: string) => {
   validateId(userId, "user ID");
-
   return removeAllNotifications(userId);
 };
 
-
-// Internal cleanup used by comment and post deletion.
-export const deleteNotificationsByCommentIds = async (
-  commentIds: Types.ObjectId[]
-) => removeNotificationsByCommentIds(commentIds);
+export const deleteNotificationsByCommentIds = async (commentIds: Types.ObjectId[]) =>
+  removeNotificationsByCommentIds(commentIds);
