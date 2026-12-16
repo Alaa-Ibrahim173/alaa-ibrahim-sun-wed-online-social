@@ -60,6 +60,7 @@ router.get("/:id/comments", authMiddleware, getCommentsController);
 
 router.get(
   "/:id/comments/:commentId",
+  authMiddleware,
   getSingleCommentController
 );
 
