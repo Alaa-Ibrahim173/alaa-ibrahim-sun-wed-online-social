@@ -1,6 +1,9 @@
 
 import { Types } from "mongoose";
 import { Post } from "./post.model";
+import { UserModel } from "../user/user.model";
+import { Follow } from "../follow/follow.model";
+import { AppException } from "../../common/exceptions/app.exception";
 import { Comment } from "./comment.model";
 import { createNotification, deleteNotificationsByCommentIds } from "../notification/notification.service";
 import {
@@ -8,6 +11,16 @@ import {
   getImageUrl,
   deleteFromS3,
 } from "../../common/services/s3.service";
+
+const assertCanViewUserPosts = async (viewerId: string, ownerId: Types.ObjectId | string) => {
+  const ownerIdString = ownerId.toString();
+  if (viewerId === ownerIdString) return;
+  const owner = await UserModel.findById(ownerId).select("isPrivate");
+  if (!owner) throw new AppException("User not found", 404);
+  if (!owner.isPrivate) return;
+  const relationship = await Follow.exists({ follower: viewerId, following: ownerId });
+  if (!relationship) throw new AppException("This account is private. Follow request approval is required.", 403);
+};
 
 // 1. Create Post
 export const createPost = async (
@@ -84,7 +97,7 @@ export const getAllPosts = async (userId: string) => {
 };
 
 //  Get Single Post
-export const getPostById = async (postId: string) => {
+export const getPostById = async (postId: string, viewerId: string) => {
   if (!Types.ObjectId.isValid(postId)) {
     throw new Error("Invalid post ID");
   }
@@ -390,7 +403,7 @@ export const addComment = async (
 
 // 7. Get Post Comments
 
-export const getPostComments = async (postId: string) => {
+export const getPostComments = async (postId: string, viewerId: string) => {
   if (!Types.ObjectId.isValid(postId)) {
     throw new Error("Invalid post ID");
   }
