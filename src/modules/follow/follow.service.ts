@@ -23,12 +23,17 @@ export const sendFollowRequest = async (senderId: string, recipientId: string) =
   if (senderId === recipientId) throw new AppException("You cannot follow yourself", 400);
 
   const recipient = await ensureUser(recipientId);
-  const existingFollow = await Follow.findOne({ follower: senderId, following: recipientId });
-  if (existingFollow) throw new AppException("You are already following this user", 409);
+  if (await Follow.findOne({ follower: senderId, following: recipientId })) {
+    throw new AppException("You are already following this user", 409);
+  }
 
   let request = await FollowRequest.findOne({ fromUser: senderId, toUser: recipientId });
-  if (request?.status === "pending") throw new AppException("Follow request already sent", 409);
-  if (request?.status === "accepted") throw new AppException("Follow request was already accepted", 409);
+  if (recipient.isPrivate && request?.status === "pending") {
+    throw new AppException("Follow request already sent", 409);
+  }
+  if (request?.status === "accepted") {
+    throw new AppException("Follow request was already accepted", 409);
+  }
 
   // Public accounts are followed immediately. Private accounts require approval.
   if (!recipient.isPrivate) {
@@ -37,6 +42,7 @@ export const sendFollowRequest = async (senderId: string, recipientId: string) =
       { $setOnInsert: { follower: senderId, following: recipientId } },
       { upsert: true }
     );
+
     if (request) {
       request.status = "accepted";
       await request.save();
@@ -48,11 +54,15 @@ export const sendFollowRequest = async (senderId: string, recipientId: string) =
         status: "accepted",
       });
     }
+
     await createFollowNotification(
       senderId, recipientId, request.id, "new_follower",
       "A user started following your public account."
     );
-    return { action: "followed", follow: await Follow.findOne({ follower: senderId, following: recipientId }) };
+    return {
+      action: "followed",
+      follow: await Follow.findOne({ follower: senderId, following: recipientId }),
+    };
   }
 
   if (request) {
@@ -66,7 +76,10 @@ export const sendFollowRequest = async (senderId: string, recipientId: string) =
     senderId, recipientId, request.id, "follow_request",
     "You received a new follow request."
   );
-  return { action: "request_sent", request: await request.populate("fromUser toUser", "name email isPrivate") };
+  return {
+    action: "request_sent",
+    request: await request.populate("fromUser toUser", "name email isPrivate"),
+  };
 };
 
 export const getIncomingRequests = async (userId: string) => {
@@ -141,6 +154,13 @@ export const unfollowUser = async (followerId: string, followingId: string) => {
   validateId(followingId, "following");
   const result = await Follow.findOneAndDelete({ follower: followerId, following: followingId });
   if (!result) throw new AppException("You are not following this user", 404);
+
+  // Remove the historical accepted request so the user can follow again later.
+  await FollowRequest.deleteOne({
+    fromUser: followerId,
+    toUser: followingId,
+    status: "accepted",
+  });
   return true;
 };
 
