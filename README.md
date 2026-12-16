@@ -11,77 +11,40 @@
 4. Update environment values, especially `MONGODB_URI`.
 5. Make sure MongoDB is running.
 6. Run: `npm run dev`
-7. Open `http://localhost:3000/`.
-
-Expected response:
-`{ "success": true, "message": "Social App API is running" }`
 
 ## Scripts
 - `npm run dev` – development server
 - `npm run build` – compile TypeScript
 - `npm start` – run compiled server
 
-## Included
-Express, TypeScript, environment example, MongoDB connection, starter route,
-and folders prepared for Auth, User, Exceptions, Middleware, Services and Utils.
+## GraphQL and Socket.IO
+GraphQL endpoint: `http://localhost:3000/graphql`. GraphQL and Socket.IO use `JWT_ACCESS_SECRET` and require a valid access token.
 
-The remaining course topics will be implemented step by step.
+Socket.IO connects with `auth: { token: accessToken }`. The client emits `send_message` with `{ receiverId, content }`; the server persists the message and emits `new_message` only to the receiver's personal room. Typing events use `typing` and `user_typing`; presence uses `user_online` and `user_offline`.
 
+## Follow Requests API
 
-## GraphQL and Socket.IO assignment
+All endpoints below require:
+`Authorization: Bearer <JWT_ACCESS_TOKEN>`
 
-### Install dependencies
-Run `npm install` after pulling this branch. The new dependencies are Apollo Server, the Express 4 Apollo integration, GraphQL, graphql-tag, and Socket.IO.
+Base URL: `/follow-requests`
 
-### Start
-```bash
-npm run dev
-```
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/:userId` | Send a follow request to the user |
+| GET | `/requests/received` | List pending requests received by the logged-in user |
+| GET | `/requests/sent` | List pending requests sent by the logged-in user |
+| PATCH | `/requests/:requestId/accept` | Accept a request; creates the follower relationship |
+| PATCH | `/requests/:requestId/reject` | Reject a request |
+| DELETE | `/requests/:requestId` | Cancel a pending request sent by the logged-in user |
+| DELETE | `/following/:userId` | Unfollow a user |
+| GET | `/followers/:userId` | List a user's followers |
+| GET | `/following/:userId` | List users followed by a user |
 
-GraphQL endpoint: `http://localhost:3000/graphql`
+Follow requests cannot be sent to yourself, duplicated while pending, or sent when the relationship already exists. Only the recipient can accept/reject; only the sender can cancel. A unique index prevents duplicate follower relationships.
 
-All GraphQL operations in this assignment require a valid access token:
-```
+Example:
+```http
+POST /follow-requests/65f000000000000000000001
 Authorization: Bearer <JWT_ACCESS_TOKEN>
 ```
-
-### Example GraphQL operations
-```graphql
-query MyProfile {
-  me { id name email phone }
-}
-
-query Feed {
-  feed { id content createdAt author { id name } }
-}
-
-query ChatHistory($otherUserId: ID!) {
-  messageHistory(withUserId: $otherUserId, limit: 50) {
-    id content createdAt sender { id name } receiver { id name }
-  }
-}
-
-mutation CreatePost($input: CreatePostInput!) {
-  createPost(input: $input) { id content createdAt }
-}
-```
-
-### Socket.IO client events
-Connect using the same JWT:
-```ts
-const socket = io("http://localhost:3000", {
-  auth: { token: accessToken }
-});
-```
-
-- Client emits `send_message` with `{ receiverId, content }`; server persists the message and emits `new_message` only to `user:<receiverId>`. Optional acknowledgement returns the saved message.
-- Client emits `typing` with `{ receiverId, isTyping }`; receiver gets `user_typing` with `{ userId, isTyping }`.
-- Presence events `user_online` and `user_offline` are broadcast when the user's first socket connects and last socket disconnects.
-
-Messages are stored in MongoDB in the `Message` collection and read through GraphQL `messageHistory`.
-
-### Important integration notes
-- Set `JWT_ACCESS_SECRET` in the environment; GraphQL and Socket.IO verify tokens with the same secret and accept `id`, `_id`, or `sub` as the user identifier.
-- The current repository's REST register controller is still a validation placeholder and does not issue JWTs. Use a valid token from an existing auth issuer, or complete login/register token issuance before end-to-end testing.
-- `package-lock.json` must be refreshed locally with `npm install` after pulling this branch.
-- The GraphQL createPost mutation creates text-only posts. Existing REST routes remain available for image uploads and other existing post/comment/notification workflows.
