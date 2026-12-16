@@ -3,10 +3,7 @@ import { Server, Socket } from "socket.io";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { Types } from "mongoose";
 import { messageRepository } from "../modules/chat/message.repository";
-
-interface AuthSocket extends Socket {
-  data: { userId?: string };
-}
+import { UserModel } from "../modules/user/user.model";
 
 const onlineUsers = new Map<string, number>();
 
@@ -15,7 +12,7 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     cors: { origin: process.env.CLIENT_ORIGIN?.split(",") ?? "*", credentials: true }
   });
 
-  io.use((socket: AuthSocket, next) => {
+  io.use((socket: Socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
       const secret = process.env.JWT_ACCESS_SECRET;
@@ -30,8 +27,8 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     }
   });
 
-  io.on("connection", (socket: AuthSocket) => {
-    const userId = socket.data.userId!;
+  io.on("connection", (socket: Socket) => {
+    const userId = socket.data.userId as string;
     const personalRoom = `user:${userId}`;
     socket.join(personalRoom);
 
@@ -48,6 +45,8 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
         }
         if (receiverId === userId) return ack?.({ success: false, message: "Cannot message yourself" });
 
+        const receiverExists = await UserModel.exists({ _id: receiverId });
+        if (!receiverExists) return ack?.({ success: false, message: "Receiver not found" });
         const message = await messageRepository.create(userId, receiverId, content);
         const eventPayload = {
           id: message._id.toString(),
