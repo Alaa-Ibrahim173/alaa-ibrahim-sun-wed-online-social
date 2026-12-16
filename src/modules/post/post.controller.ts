@@ -104,7 +104,7 @@ export const getSinglePostController = async (
       });
     }
 
-    const post = await getPostById(postId);
+    const viewerId = req.user?.id ?? req.user?._id;\n    if (!viewerId) return res.status(401).json({ success: false, message: "Unauthorized" });\n    const post = await getPostById(postId, viewerId);
 
     return res.status(200).json({
       success: true,
