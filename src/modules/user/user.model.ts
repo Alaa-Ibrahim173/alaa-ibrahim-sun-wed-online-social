@@ -1,4 +1,3 @@
-
 import mongoose, { Schema, Document } from "mongoose";
 
 export interface IUser extends Document {
@@ -6,6 +5,7 @@ export interface IUser extends Document {
     email: string;
     password: string;
     phone: string;
+    isPrivate: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -19,7 +19,6 @@ const userSchema = new Schema<IUser>(
             maxlength: 50,
             trim: true,
         },
-
         email: {
             type: String,
             required: true,
@@ -27,16 +26,18 @@ const userSchema = new Schema<IUser>(
             lowercase: true,
             trim: true,
         },
-
         password: {
             type: String,
             required: true,
             select: false,
         },
-
         phone: {
             type: String,
             required: true,
+        },
+        isPrivate: {
+            type: Boolean,
+            default: false,
         },
     },
     {
@@ -44,7 +45,4 @@ const userSchema = new Schema<IUser>(
     }
 );
 
-export const UserModel = mongoose.model<IUser>(
-    "User",
-    userSchema
-);
+export const UserModel = mongoose.model<IUser>("User", userSchema);
