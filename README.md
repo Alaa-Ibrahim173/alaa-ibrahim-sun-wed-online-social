@@ -22,7 +22,7 @@ GraphQL endpoint: `http://localhost:3000/graphql`. GraphQL and Socket.IO use `JW
 
 Socket.IO connects with `auth: { token: accessToken }`. The client emits `send_message` with `{ receiverId, content }`; the server persists the message and emits `new_message` only to the receiver's personal room. Typing events use `typing` and `user_typing`; presence uses `user_online` and `user_offline`.
 
-## Follow Requests API
+## Follow and Privacy API
 
 All endpoints below require:
 `Authorization: Bearer <JWT_ACCESS_TOKEN>`
@@ -31,7 +31,7 @@ Base URL: `/follow-requests`
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/:userId` | Send a follow request to the user |
+| POST | `/:userId` | Follow a public account immediately or send a request to a private account |
 | GET | `/requests/received` | List pending requests received by the logged-in user |
 | GET | `/requests/sent` | List pending requests sent by the logged-in user |
 | PATCH | `/requests/:requestId/accept` | Accept a request; creates the follower relationship |
@@ -41,10 +41,32 @@ Base URL: `/follow-requests`
 | GET | `/followers/:userId` | List a user's followers |
 | GET | `/following/:userId` | List users followed by a user |
 
-Follow requests cannot be sent to yourself, duplicated while pending, or sent when the relationship already exists. Only the recipient can accept/reject; only the sender can cancel. A unique index prevents duplicate follower relationships.
+### Account privacy
+- New accounts are public by default (`isPrivate: false`).
+- Change privacy through `PATCH /users/profile` with `{ "isPrivate": true }` or `{ "isPrivate": false }`.
+- Public accounts are followed immediately and create a `new_follower` notification.
+- Private accounts create a pending FollowRequest and a `follow_request` notification. No Follow relationship exists until the recipient accepts.
+- Accepting/rejecting a request notifies the sender with `follow_accepted` or `follow_rejected`.
+- Cancelling a pending request removes its pending-request notification.
+- Only the recipient can accept/reject; only the sender can cancel. A unique index prevents duplicate follower relationships.
 
-Example:
+### Notifications
+The existing `GET /notifications` and `GET /notifications/unread-count` endpoints now include follow activity. Notification types are:
+`comment`, `reply`, `follow_request`, `follow_accepted`, `follow_rejected`, and `new_follower`.
+
+Example: make the current account private:
+```http
+PATCH /users/profile
+Authorization: Bearer <JWT_ACCESS_TOKEN>
+Content-Type: application/json
+
+{ "isPrivate": true }
+```
+
+Example: follow a user:
 ```http
 POST /follow-requests/65f000000000000000000001
 Authorization: Bearer <JWT_ACCESS_TOKEN>
 ```
+
+The response action is `followed` for public accounts and `request_sent` for private accounts.
